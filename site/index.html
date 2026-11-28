@@ -85,8 +85,8 @@
     <section id="formats">
       <div class="wrap">
         <h2>Formats</h2>
-        <p class="sub">The same pitch detection in every format.</p>
-        <div class="grid">
+        <p class="sub">Both formats run the same pitch detection.</p>
+        <div class="grid two">
           <div class="card">
             <h3>VST3</h3>
             <p>For most DAWs: Ableton Live, Cubase, Studio One, Reaper, FL Studio, Bitwig and more.</p>
@@ -94,11 +94,6 @@
           <div class="card">
             <h3>CLAP</h3>
             <p>For DAWs with CLAP support, such as Bitwig, Reaper and Studio One.</p>
-          </div>
-          <div class="card">
-            <h3>Max for Live</h3>
-            <p>A device for Ableton Live that draws the tuner right in Live's device view.
-              Windows and macOS.</p>
           </div>
         </div>
       </div>
@@ -115,26 +110,22 @@
           no script. download.js checks the latest release: if there isn't one, the links fall
           back to the releases page; if there is, links to files it doesn't have are hidden, and
           links with data-asset-pattern (file names that carry the version) are filled in.
+          A link with data-fallback stays, pointing at the latest release page, when the file
+          isn't found.
         -->
         <div class="grid">
           <div class="card platform">
             <h3>Windows <small>64-bit</small></h3>
             <ul class="files">
-              <li data-installer hidden>
-                <a data-asset-pattern="^open-guitar-tuner-.*-windows-setup\.exe$"
+              <li>
+                <a data-asset-pattern="-windows-setup\.exe$" data-fallback
                    href="https://github.com/Hamelatoire/open-guitar-tuner/releases/latest">
                   <strong>Installer</strong><span>Installs the VST3 and CLAP plugins</span></a>
               </li>
-              <li data-installer-soon><div class="soon">Installer coming soon</div></li>
               <li>
                 <a data-asset="open-guitar-tuner-plugins-windows.zip"
                    href="https://github.com/Hamelatoire/open-guitar-tuner/releases/latest/download/open-guitar-tuner-plugins-windows.zip">
                   <strong>VST3 and CLAP</strong><span>open-guitar-tuner-plugins-windows.zip</span></a>
-              </li>
-              <li>
-                <a data-asset="open-guitar-tuner-max-windows.zip"
-                   href="https://github.com/Hamelatoire/open-guitar-tuner/releases/latest/download/open-guitar-tuner-max-windows.zip">
-                  <strong>Max for Live</strong><span>open-guitar-tuner-max-windows.zip</span></a>
               </li>
             </ul>
           </div>
@@ -145,11 +136,6 @@
                 <a data-asset="open-guitar-tuner-plugins-macos-universal.zip"
                    href="https://github.com/Hamelatoire/open-guitar-tuner/releases/latest/download/open-guitar-tuner-plugins-macos-universal.zip">
                   <strong>VST3 and CLAP</strong><span>open-guitar-tuner-plugins-macos-universal.zip</span></a>
-              </li>
-              <li>
-                <a data-asset="open-guitar-tuner-max-macos-universal.zip"
-                   href="https://github.com/Hamelatoire/open-guitar-tuner/releases/latest/download/open-guitar-tuner-max-macos-universal.zip">
-                  <strong>Max for Live</strong><span>open-guitar-tuner-max-macos-universal.zip</span></a>
               </li>
             </ul>
           </div>
@@ -170,7 +156,8 @@
 
         <div class="install">
           <h3>Installing the plugins</h3>
-          <p>Unzip and copy the <code>.vst3</code> and <code>.clap</code> bundles into your plugin
+          <p>On Windows, the installer puts the plugins in the right folders for you. Otherwise,
+            unzip and copy the <code>.vst3</code> and <code>.clap</code> bundles into your plugin
             folders, then rescan plugins in your DAW.</p>
           <table>
             <thead>

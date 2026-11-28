@@ -1,8 +1,9 @@
 // Checks the latest GitHub release and fixes up the download links.
 //
 // - No release yet (404): every download link goes to the releases page instead.
-// - A release: links to files it doesn't have are hidden, and links with
-//   data-asset-pattern (file names that carry the version) get the real URL.
+// - A release: links with data-asset-pattern (file names that carry the version,
+//   like the Windows installer) get the real URL. Links to files the release
+//   doesn't have are hidden, except data-fallback ones, which go to its page.
 // - Anything else (offline, rate limited): the links are left as they are.
 (async () => {
   const repo = "Hamelatoire/open-guitar-tuner";
@@ -41,15 +42,12 @@
       const pattern = new RegExp(link.dataset.assetPattern);
       asset = assets.find((a) => pattern.test(a.name));
     }
-    const item = link.closest("li");
     if (asset) {
       link.href = asset.browser_download_url;
-      item.hidden = false;
-      if (item.hasAttribute("data-installer")) {
-        document.querySelector("[data-installer-soon]")?.remove();
-      }
+    } else if (link.hasAttribute("data-fallback")) {
+      link.href = release.html_url || `${releases}/latest`;
     } else {
-      item.hidden = true;
+      link.closest("li").hidden = true;
     }
   }
 

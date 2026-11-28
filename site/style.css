@@ -198,6 +198,10 @@ section > .wrap > p.sub {
   gap: 16px;
 }
 
+.grid.two {
+  grid-template-columns: repeat(2, 1fr);
+}
+
 .card {
   background: var(--panel);
   border: 1px solid var(--line);
@@ -262,14 +266,6 @@ section > .wrap > p.sub {
   font-size: 0.85rem;
 }
 
-.files .soon {
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: 1px dashed var(--line);
-  color: var(--dim);
-  font-size: 0.9rem;
-}
-
 .release-note {
   margin: 24px 0 0;
   color: var(--muted);
@@ -323,7 +319,8 @@ footer a {
     padding-block-start: 24px;
   }
 
-  .grid {
+  .grid,
+  .grid.two {
     grid-template-columns: 1fr;
   }
 
