@@ -42,8 +42,9 @@ installer below.
 
 Every push to `main` and every pull request is built for Windows, Linux and macOS
 (universal: Apple Silicon and Intel) by `.github/workflows/build.yml`. The bundles are
-attached to each run as artifacts. A pull request that only changes the website (`site/`, `docs/screenshots/`
-or `.github/workflows/pages.yml`) skips the build steps, so its required checks pass at once.
+attached to each run as artifacts. A pull request that only changes the website or documentation (`site/`, `docs/`, `.claude/`,
+`.github/workflows/pages.yml` or any `.md` file, such as this README or `AGENTS.md`) skips the
+build steps, so its required checks pass at once.
 
 The macOS builds aren't signed, so macOS blocks them at first. After copying them to
 `~/Library/Audio/Plug-Ins/VST3` and `~/Library/Audio/Plug-Ins/CLAP`, clear the quarantine flag:
