@@ -2646,6 +2646,13 @@ version = "0.1.0"
 dependencies = [
  "nih_plug",
  "nih_plug_egui",
+ "tuner-core",
+]
+
+[[package]]
+name = "tuner-core"
+version = "0.1.0"
+dependencies = [
  "realfft",
 ]
 

@@ -1,7 +1,5 @@
 //! Note names, cents and the tunings the plugin knows.
 
-use nih_plug::prelude::Enum;
-
 const NAMES: [&str; 12] = [
     "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
 ];
@@ -29,41 +27,60 @@ pub fn note_name(midi: i32) -> String {
     format!("{}{}", note_letter(midi), note_octave(midi))
 }
 
-#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tuning {
-    #[id = "chromatic"]
-    #[name = "Chromatic"]
     Chromatic,
-    #[id = "guitar-standard"]
-    #[name = "Guitar: Standard"]
     GuitarStandard,
-    #[id = "guitar-half-down"]
-    #[name = "Guitar: Half step down"]
     GuitarHalfDown,
-    #[id = "guitar-drop-d"]
-    #[name = "Guitar: Drop D"]
     GuitarDropD,
-    #[id = "guitar-dadgad"]
-    #[name = "Guitar: DADGAD"]
     GuitarDadgad,
-    #[id = "guitar-open-g"]
-    #[name = "Guitar: Open G"]
     GuitarOpenG,
-    #[id = "guitar-7-string"]
-    #[name = "Guitar: 7-string"]
     Guitar7String,
-    #[id = "bass-4-string"]
-    #[name = "Bass: 4-string"]
     Bass4String,
-    #[id = "bass-5-string"]
-    #[name = "Bass: 5-string"]
     Bass5String,
-    #[id = "bass-drop-d"]
-    #[name = "Bass: Drop D"]
     BassDropD,
 }
 
 impl Tuning {
+    /// Every tuning, in menu order. Hosts and Max save the position in this list, so add new
+    /// tunings at the end.
+    pub const ALL: [Tuning; 10] = [
+        Tuning::Chromatic,
+        Tuning::GuitarStandard,
+        Tuning::GuitarHalfDown,
+        Tuning::GuitarDropD,
+        Tuning::GuitarDadgad,
+        Tuning::GuitarOpenG,
+        Tuning::Guitar7String,
+        Tuning::Bass4String,
+        Tuning::Bass5String,
+        Tuning::BassDropD,
+    ];
+
+    /// The tuning at `index` in [`ALL`][Self::ALL], or chromatic when out of range.
+    pub fn from_index(index: usize) -> Tuning {
+        Self::ALL.get(index).copied().unwrap_or(Tuning::Chromatic)
+    }
+
+    pub fn index(self) -> usize {
+        Self::ALL.iter().position(|t| *t == self).unwrap_or(0)
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Tuning::Chromatic => "Chromatic",
+            Tuning::GuitarStandard => "Guitar: Standard",
+            Tuning::GuitarHalfDown => "Guitar: Half step down",
+            Tuning::GuitarDropD => "Guitar: Drop D",
+            Tuning::GuitarDadgad => "Guitar: DADGAD",
+            Tuning::GuitarOpenG => "Guitar: Open G",
+            Tuning::Guitar7String => "Guitar: 7-string",
+            Tuning::Bass4String => "Bass: 4-string",
+            Tuning::Bass5String => "Bass: 5-string",
+            Tuning::BassDropD => "Bass: Drop D",
+        }
+    }
+
     /// The open strings as MIDI notes, lowest first. Empty for chromatic.
     pub fn strings(self) -> &'static [i32] {
         match self {
@@ -162,9 +179,10 @@ mod tests {
 
     #[test]
     fn every_tuning_lists_its_strings_lowest_first() {
-        for i in 0..Tuning::variants().len() {
-            let strings = Tuning::from_index(i).strings();
+        for tuning in Tuning::ALL {
+            let strings = tuning.strings();
             assert!(strings.windows(2).all(|w| w[0] < w[1]));
+            assert_eq!(Tuning::from_index(tuning.index()), tuning);
         }
     }
 }

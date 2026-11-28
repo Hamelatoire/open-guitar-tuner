@@ -3,13 +3,10 @@ use nih_plug_egui::EguiState;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
-pub mod analyzer;
 mod editor;
-pub mod notes;
-pub mod pitch;
 
-use analyzer::Analyzer;
-use notes::Tuning;
+use tuner_core::analyzer::Analyzer;
+use tuner_core::notes::Tuning;
 
 /// What the audio thread hands to the editor.
 pub struct Shared {
@@ -36,8 +33,10 @@ pub struct TunerParams {
     #[id = "reference"]
     pub reference: FloatParam,
 
+    /// The position of the tuning in [`Tuning::ALL`]. An int rather than an `EnumParam`
+    /// because the list lives in `tuner-core`, which doesn't depend on nih-plug.
     #[id = "tuning"]
-    pub tuning: EnumParam<Tuning>,
+    pub tuning: IntParam,
 
     /// Silences the output, so the audience doesn't hear you tune.
     #[id = "mute"]
@@ -58,9 +57,29 @@ impl Default for TunerParams {
             )
             .with_step_size(1.0)
             .with_unit(" Hz"),
-            tuning: EnumParam::new("Tuning", Tuning::GuitarStandard),
+            tuning: IntParam::new(
+                "Tuning",
+                Tuning::GuitarStandard.index() as i32,
+                IntRange::Linear {
+                    min: 0,
+                    max: Tuning::ALL.len() as i32 - 1,
+                },
+            )
+            .with_value_to_string(Arc::new(|i| Tuning::from_index(i as usize).name().to_owned()))
+            .with_string_to_value(Arc::new(|s| {
+                Tuning::ALL
+                    .iter()
+                    .find(|t| t.name().eq_ignore_ascii_case(s.trim()))
+                    .map(|t| t.index() as i32)
+            })),
             mute: BoolParam::new("Mute", false),
         }
+    }
+}
+
+impl TunerParams {
+    pub fn tuning(&self) -> Tuning {
+        Tuning::from_index(self.tuning.value() as usize)
     }
 }
 
@@ -78,7 +97,7 @@ impl Default for Tuner {
 }
 
 impl Plugin for Tuner {
-    const NAME: &'static str = "Tuner";
+    const NAME: &'static str = "Open Guitar Tuner";
     const VENDOR: &'static str = "hamelatoire";
     const URL: &'static str = "";
     const EMAIL: &'static str = "";

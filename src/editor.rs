@@ -1,4 +1,4 @@
-use crate::notes::{self, Tuning};
+use tuner_core::notes::{self, Tuning};
 use crate::{Shared, TunerParams};
 use nih_plug::prelude::*;
 use nih_plug_egui::egui::{
@@ -53,7 +53,7 @@ pub fn create(params: Arc<TunerParams>, shared: Arc<Shared>) -> Option<Box<dyn E
             let dt = ctx.input(|i| i.stable_dt).min(0.1);
 
             let a4 = params.reference.value();
-            let tuning = params.tuning.value();
+            let tuning = params.tuning();
             let freq = shared.freq.load(Ordering::Relaxed);
             if freq > 0.0 {
                 let reading = notes::reading(freq, a4, tuning);
@@ -105,14 +105,13 @@ fn controls(
 ) {
     ui.horizontal(|ui| {
         egui::ComboBox::from_id_salt("tuning")
-            .selected_text(Tuning::variants()[tuning.to_index()])
+            .selected_text(tuning.name())
             .width(170.0)
             .show_ui(ui, |ui| {
-                for (i, name) in Tuning::variants().iter().enumerate() {
-                    let option = Tuning::from_index(i);
-                    if ui.selectable_label(option == tuning, *name).clicked() {
+                for option in Tuning::ALL {
+                    if ui.selectable_label(option == tuning, option.name()).clicked() {
                         setter.begin_set_parameter(&params.tuning);
-                        setter.set_parameter(&params.tuning, option);
+                        setter.set_parameter(&params.tuning, option.index() as i32);
                         setter.end_set_parameter(&params.tuning);
                     }
                 }

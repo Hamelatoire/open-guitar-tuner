@@ -1,5 +1,8 @@
 [workspace]
-members = ["xtask"]
+members = ["core", "xtask"]
+# The Max external links the Max SDK, which only exists for Windows and macOS, so it builds
+# on its own instead of with the plugin.
+exclude = ["max"]
 
 [package]
 name = "tuner"
@@ -20,7 +23,7 @@ path = "src/main.rs"
 [dependencies]
 nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "de421011f41a6d10fc8c7a6084e4f4dee0143683", features = ["assert_process_allocs", "standalone"] }
 nih_plug_egui = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "de421011f41a6d10fc8c7a6084e4f4dee0143683" }
-realfft = "3"
+tuner-core = { path = "core" }
 
 [profile.release]
 lto = "thin"

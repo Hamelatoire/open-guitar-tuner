@@ -1,0 +1,10 @@
+[package]
+name = "tuner-core"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Pitch detection and note maths shared by the plugin and the Max for Live device"
+publish = false
+
+[dependencies]
+realfft = "3"

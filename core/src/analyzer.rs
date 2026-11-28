@@ -1,7 +1,7 @@
 //! Turns a stream of samples into a steady pitch reading.
 
 use crate::pitch::{PitchDetector, PitchTracker};
-use nih_plug::util;
+use crate::{gain_to_db, MINUS_INFINITY_DB};
 
 /// How often the pitch is measured.
 const ANALYSES_PER_SECOND: f32 = 60.0;
@@ -36,7 +36,7 @@ impl Analyzer {
             hop: (sample_rate / ANALYSES_PER_SECOND).round().max(1.0) as usize,
             since_analysis: 0,
             freq: None,
-            level_db: util::MINUS_INFINITY_DB,
+            level_db: MINUS_INFINITY_DB,
         }
     }
 
@@ -46,7 +46,7 @@ impl Analyzer {
         self.since_analysis = 0;
         self.tracker.reset();
         self.freq = None;
-        self.level_db = util::MINUS_INFINITY_DB;
+        self.level_db = MINUS_INFINITY_DB;
     }
 
     /// Adds one mono sample. Returns true when this sample triggered a new measurement.
@@ -78,7 +78,7 @@ impl Analyzer {
         self.frame[older.len()..].copy_from_slice(newer);
 
         let energy = self.frame.iter().map(|x| x * x).sum::<f32>();
-        self.level_db = util::gain_to_db((energy / self.frame.len() as f32).sqrt());
+        self.level_db = gain_to_db((energy / self.frame.len() as f32).sqrt());
 
         let reading = if self.level_db > GATE_DB {
             self.detector.detect(&self.frame)
