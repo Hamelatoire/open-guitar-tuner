@@ -107,6 +107,10 @@ A merge without one of these labels publishes nothing. The release has the VST3 
 bundles for Windows, Linux and macOS attached. To publish a specific version, push a tag such as
 `v0.2.0`. See [ADR 0008](docs/adr/0008-release-every-merge.md).
 
+After a release, run `/update-website` in Claude Code. The skill in
+`.claude/skills/update-website/` compares the site in `site/` with what the release contains, then
+opens a pull request for whatever is out of date.
+
 ## Licence
 
 GPL-3.0-or-later; see `COPYING`. nih-plug's VST3 bindings are GPLv3, so a VST3 build has to be
