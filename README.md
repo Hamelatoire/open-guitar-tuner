@@ -61,8 +61,8 @@ An empty `--input-device` lists the available inputs. Pass one of the names to t
 
 ### Installing on Windows with the wizard
 
-Download the `tuner-windows-installer` artifact from a build run and run
-`open-guitar-tuner-<version>-windows-setup.exe`. It asks for administrator rights, then has a
+Download `open-guitar-tuner-<version>-windows-setup.exe` from the
+[latest release](https://github.com/Hamelatoire/open-guitar-tuner/releases/latest) and run it. It asks for administrator rights, then has a
 checkbox for each format: VST3 goes to `C:\Program Files\Common Files\VST3` and CLAP to
 `C:\Program Files\Common Files\CLAP`. Run it again to update. A host with the plugin loaded
 locks its file, so close your DAW first or let the wizard close it. To remove the plugins, uninstall
@@ -90,6 +90,21 @@ cargo test --lib
 
 The tests feed synthetic tones to the detector, including tones with a weak fundamental and
 strong harmonics, and check the pitch to within a cent.
+
+## Releases
+
+To publish a [release](https://github.com/Hamelatoire/open-guitar-tuner/releases), add a label to
+the pull request before merging it:
+
+| Label           | Example         |
+| --------------- | --------------- |
+| `release:patch` | 0.1.4 → 0.1.5   |
+| `release:minor` | 0.1.4 → 0.2.0   |
+| `release:major` | 0.1.4 → 1.0.0   |
+
+A merge without one of these labels publishes nothing. The release has the VST3 and CLAP
+bundles for Windows, Linux and macOS attached. To publish a specific version, push a tag such as
+`v0.2.0`. See [ADR 0008](docs/adr/0008-release-every-merge.md).
 
 ## Licence
 
