@@ -1,6 +1,6 @@
 # Tuner
 
-A guitar and bass tuner plugin, in VST3 and CLAP formats, written in Rust with
+A guitar and bass tuner plugin, in VST3 and CLAP formats (plus Audio Unit on macOS), written in Rust with
 [nih-plug](https://github.com/robbert-vdh/nih-plug) and egui.
 
 <img src="docs/screenshots/plugin-bass.png" alt="The tuner set to a 4-string bass, waiting for a string to be played" width="480">
@@ -45,11 +45,18 @@ Every push to `main` and every pull request is built for Windows, Linux and macO
 attached to each run as artifacts. A pull request that only changes the website (`site/`, `docs/screenshots/`
 or `.github/workflows/pages.yml`) skips the build steps, so its required checks pass at once.
 
+The macOS build also has `Tuner.component`, an Audio Unit for Logic, GarageBand and other hosts
+that only load Audio Units. It's the CLAP wrapped with
+[clap-wrapper](https://github.com/free-audio/clap-wrapper), with the CLAP inside it, so it works
+on its own. To build it on a Mac, run `./au/build.sh` after
+`cargo xtask bundle-universal tuner --release`. CI checks it with Apple's `auval`.
+
 The macOS builds aren't signed, so macOS blocks them at first. After copying them to
-`~/Library/Audio/Plug-Ins/VST3` and `~/Library/Audio/Plug-Ins/CLAP`, clear the quarantine flag:
+`~/Library/Audio/Plug-Ins/VST3`, `~/Library/Audio/Plug-Ins/CLAP` and
+`~/Library/Audio/Plug-Ins/Components`, clear the quarantine flag:
 
 ```sh
-xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/Tuner.vst3 ~/Library/Audio/Plug-Ins/CLAP/Tuner.clap
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/Tuner.vst3   ~/Library/Audio/Plug-Ins/CLAP/Tuner.clap ~/Library/Audio/Plug-Ins/Components/Tuner.component
 ```
 
 There's also a standalone app:
@@ -104,7 +111,7 @@ the pull request before merging it:
 | `release:major` | 0.1.4 → 1.0.0   |
 
 A merge without one of these labels publishes nothing. The release has the VST3 and CLAP
-bundles for Windows, Linux and macOS attached. To publish a specific version, push a tag such as
+bundles for Windows, Linux and macOS attached, and the Audio Unit in the macOS zip. To publish a specific version, push a tag such as
 `v0.2.0`. See [ADR 0008](docs/adr/0008-release-every-merge.md).
 
 ## Licence

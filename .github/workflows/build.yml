@@ -143,6 +143,20 @@ jobs:
             cargo xtask bundle tuner --release
           fi
 
+      # Logic and GarageBand only load Audio Units, so macOS also gets the CLAP wrapped as an AU.
+      - name: Build the Audio Unit
+        if: needs.version.outputs.build == 'true' && runner.os == 'macOS'
+        run: MACOSX_DEPLOYMENT_TARGET=10.13 ./au/build.sh
+
+      # auval is Apple's own check, the one Logic runs before it lists an Audio Unit.
+      - name: Validate the Audio Unit
+        if: needs.version.outputs.build == 'true' && runner.os == 'macOS'
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R target/bundled/*.component ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          auval -v aufx Tunr Hmlt
+
       - uses: actions/upload-artifact@v4
         if: needs.version.outputs.build == 'true'
         with:
