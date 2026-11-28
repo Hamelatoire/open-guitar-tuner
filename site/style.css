@@ -198,6 +198,10 @@ section > .wrap > p.sub {
   gap: 16px;
 }
 
+.grid.two {
+  grid-template-columns: repeat(2, 1fr);
+}
+
 .card {
   background: var(--panel);
   border: 1px solid var(--line);
@@ -315,7 +319,8 @@ footer a {
     padding-block-start: 24px;
   }
 
-  .grid {
+  .grid,
+  .grid.two {
     grid-template-columns: 1fr;
   }
 
