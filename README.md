@@ -33,6 +33,17 @@ cargo xtask bundle tuner --release
 This writes `target/bundled/Tuner.vst3` and `target/bundled/Tuner.clap`. On Windows, copy them
 to `C:\Program Files\Common Files\VST3` and `C:\Program Files\Common Files\CLAP`.
 
+Every push to `main` and every pull request is built for Windows, Linux and macOS
+(universal: Apple Silicon and Intel) by `.github/workflows/build.yml`. The bundles are
+attached to each run as artifacts.
+
+The macOS builds aren't signed, so macOS blocks them at first. After copying them to
+`~/Library/Audio/Plug-Ins/VST3` and `~/Library/Audio/Plug-Ins/CLAP`, clear the quarantine flag:
+
+```sh
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/Tuner.vst3 ~/Library/Audio/Plug-Ins/CLAP/Tuner.clap
+```
+
 There's also a standalone app:
 
 ```sh
