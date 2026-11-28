@@ -31,10 +31,29 @@ jobs:
     outputs:
       version: ${{ steps.next.outputs.version }}
       release: ${{ steps.next.outputs.release }}
+      build: ${{ steps.changes.outputs.build }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      # A pull request that only touches the website doesn't need the plugins built. The build
+      # jobs still run, since the ruleset requires them, but skip every step and pass at once.
+      # Pushes to main and tags always build.
+      - id: changes
+        run: |
+          build=true
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            # The checkout is the pull request merged into its base, so HEAD^1 is the base.
+            if files=$(git diff --name-only HEAD^1 HEAD); then
+              if ! grep -qvE '^(site/|docs/screenshots/|\.github/workflows/pages\.yml$)' <<< "$files"; then
+                build=false
+              fi
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "Build the plugins: $build"
+
       - id: next
         env:
           GH_TOKEN: ${{ github.token }}
@@ -84,9 +103,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        if: needs.version.outputs.build == 'true'
 
       - name: Install Linux dependencies
-        if: runner.os == 'Linux'
+        if: needs.version.outputs.build == 'true' && runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libgl-dev libjack-dev libx11-xcb-dev libxcb1-dev \
@@ -94,22 +114,27 @@ jobs:
             libxcb-shape0-dev libxcb-xfixes0-dev
 
       - uses: dtolnay/rust-toolchain@stable
+        if: needs.version.outputs.build == 'true'
         with:
           targets: ${{ runner.os == 'macOS' && 'x86_64-apple-darwin,aarch64-apple-darwin' || '' }}
 
       - uses: Swatinem/rust-cache@v2
+        if: needs.version.outputs.build == 'true'
         with:
           key: ${{ matrix.name }}
 
       - name: Set the version
+        if: needs.version.outputs.build == 'true'
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: python3 .github/set_version.py "$VERSION" || python .github/set_version.py "$VERSION"
 
       - name: Test
+        if: needs.version.outputs.build == 'true'
         run: cargo test --lib
 
       - name: Bundle VST3 and CLAP
+        if: needs.version.outputs.build == 'true'
         run: |
           if [[ "${{ runner.os }}" == 'macOS' ]]; then
             export MACOSX_DEPLOYMENT_TARGET=10.13
@@ -119,20 +144,21 @@ jobs:
           fi
 
       - uses: actions/upload-artifact@v4
+        if: needs.version.outputs.build == 'true'
         with:
           name: open-guitar-tuner-plugins-${{ matrix.name }}
           path: target/bundled/
           if-no-files-found: error
 
       - name: Build the Windows installer
-        if: runner.os == 'Windows'
+        if: needs.version.outputs.build == 'true' && runner.os == 'Windows'
         shell: pwsh
         run: |
           choco install innosetup -y --no-progress
           ./installer/windows/build.ps1
 
       - uses: actions/upload-artifact@v4
-        if: runner.os == 'Windows'
+        if: needs.version.outputs.build == 'true' && runner.os == 'Windows'
         with:
           name: open-guitar-tuner-installer-windows
           path: target/installer/*.exe
