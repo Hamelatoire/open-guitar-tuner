@@ -67,6 +67,13 @@ cargo test --lib
 The tests feed synthetic tones to the detector, including tones with a weak fundamental and
 strong harmonics, and check the pitch to within a cent.
 
+## Releases
+
+Every merge to `main` publishes a [release](https://github.com/Hamelatoire/open-guitar-tuner/releases)
+one patch above the newest `v*` tag, with the VST3 and CLAP bundles for Windows, Linux and macOS
+zipped and attached. To choose the version, push a tag such as `v0.2.0`. See
+[ADR 0008](docs/adr/0008-release-every-merge.md).
+
 ## Licence
 
 GPL-3.0-or-later; see `COPYING`. nih-plug's VST3 bindings are GPLv3, so a VST3 build has to be
