@@ -37,7 +37,8 @@ cargo xtask bundle tuner --release
 ```
 
 This writes `target/bundled/Tuner.vst3` and `target/bundled/Tuner.clap`. On Windows, copy them
-to `C:\Program Files\Common Files\VST3` and `C:\Program Files\Common Files\CLAP`.
+to `C:\Program Files\Common Files\VST3` and `C:\Program Files\Common Files\CLAP`, or use the
+installer below.
 
 Every push to `main` and every pull request is built for Windows, Linux and macOS
 (universal: Apple Silicon and Intel) by `.github/workflows/build.yml`. The bundles are
@@ -57,6 +58,29 @@ cargo run --release --bin tuner-standalone -- --input-device ""
 ```
 
 An empty `--input-device` lists the available inputs. Pass one of the names to tune through it.
+
+### Installing on Windows with the wizard
+
+Download `open-guitar-tuner-<version>-windows-setup.exe` from the
+[latest release](https://github.com/Hamelatoire/open-guitar-tuner/releases/latest) and run it. It asks for administrator rights, then has a
+checkbox for each format: VST3 goes to `C:\Program Files\Common Files\VST3` and CLAP to
+`C:\Program Files\Common Files\CLAP`. Run it again to update. A host with the plugin loaded
+locks its file, so close your DAW first or let the wizard close it. To remove the plugins, uninstall
+Open Guitar Tuner from Settings > Apps > Installed apps.
+
+The installer isn't signed, so SmartScreen may warn about it. Choose "More info", then "Run anyway".
+
+To build the installer yourself, install [Inno Setup](https://jrsoftware.org/isinfo.php) 6
+(`choco install innosetup` or `winget install JRSoftware.InnoSetup`), bundle the plugin, then run
+`installer/windows/build.ps1`:
+
+```powershell
+cargo xtask bundle tuner --release
+./installer/windows/build.ps1
+```
+
+It writes the installer to `target/installer/`. The script takes the bundle name from
+`bundler.toml` and the version from `Cargo.toml`.
 
 ## Tests
 
