@@ -1,0 +1,62 @@
+// Checks the latest GitHub release and fixes up the download links.
+//
+// - No release yet (404): every download link goes to the releases page instead.
+// - A release: links to files it doesn't have are hidden, and links with
+//   data-asset-pattern (file names that carry the version) get the real URL.
+// - Anything else (offline, rate limited): the links are left as they are.
+(async () => {
+  const repo = "Hamelatoire/open-guitar-tuner";
+  const releases = `https://github.com/${repo}/releases`;
+  const note = document.getElementById("release-note");
+  const links = document.querySelectorAll("a[data-asset], a[data-asset-pattern]");
+
+  let response;
+  try {
+    response = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
+      headers: { Accept: "application/vnd.github+json" },
+    });
+  } catch {
+    return;
+  }
+
+  if (response.status === 404) {
+    for (const link of links) link.href = releases;
+    note.classList.add("warn");
+    note.innerHTML =
+      `There's no release yet, so these links go to the ` +
+      `<a href="${releases}">releases page</a>. Until the first one, ` +
+      `<a href="https://github.com/${repo}#building">build it from source</a>.`;
+    return;
+  }
+  if (!response.ok) return;
+
+  const release = await response.json();
+  const assets = release.assets || [];
+
+  for (const link of links) {
+    let asset;
+    if (link.dataset.asset) {
+      asset = assets.find((a) => a.name === link.dataset.asset);
+    } else {
+      const pattern = new RegExp(link.dataset.assetPattern);
+      asset = assets.find((a) => pattern.test(a.name));
+    }
+    const item = link.closest("li");
+    if (asset) {
+      link.href = asset.browser_download_url;
+      item.hidden = false;
+      if (item.hasAttribute("data-installer")) {
+        document.querySelector("[data-installer-soon]")?.remove();
+      }
+    } else {
+      item.hidden = true;
+    }
+  }
+
+  const name = release.name || release.tag_name;
+  note.textContent = `Latest: ${name}. Older versions are on the `;
+  const all = document.createElement("a");
+  all.href = releases;
+  all.textContent = "releases page";
+  note.append(all, ".");
+})();
