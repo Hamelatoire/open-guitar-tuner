@@ -12,6 +12,10 @@ if (NOT EXISTS "${TUNER_CLAP}" OR TUNER_NAME STREQUAL "" OR TUNER_VERSION STREQU
     message(FATAL_ERROR "Set TUNER_CLAP, TUNER_NAME and TUNER_VERSION, or run au/build.sh")
 endif()
 
+# Apple's AudioUnitSDK uses C++17 (std::byte and class template argument deduction).
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
 # clap-wrapper downloads the CLAP SDK and Apple's AudioUnitSDK itself.
 set(CLAP_WRAPPER_DOWNLOAD_DEPENDENCIES ON CACHE BOOL "" FORCE)
 
