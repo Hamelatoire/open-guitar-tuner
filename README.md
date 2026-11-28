@@ -1,6 +1,6 @@
 # Tuner
 
-A guitar and bass tuner plugin, in VST3 and CLAP formats (plus Audio Unit on macOS), written in Rust with
+A guitar and bass tuner plugin, in VST3 and CLAP formats (plus Audio Unit on macOS, and AAX for Pro Tools once it can be signed), written in Rust with
 [nih-plug](https://github.com/robbert-vdh/nih-plug) and egui.
 
 <img src="docs/screenshots/plugin-bass.png" alt="The tuner set to a 4-string bass, waiting for a string to be played" width="480">
@@ -68,12 +68,52 @@ cargo run --release --bin tuner-standalone -- --input-device ""
 
 An empty `--input-device` lists the available inputs. Pass one of the names to tune through it.
 
+### AAX for Pro Tools
+
+Pro Tools only loads AAX plugins, so there's an AAX build too: the CLAP wrapped with
+clap-wrapper, like the Audio Unit. Releases don't include it yet. Building it needs Avid's AAX
+SDK, and the retail Pro Tools only loads an AAX plugin after PACE's `wraptool` has signed it. The
+signed plugin will ship in the release zips once the project has both. An unsigned build only
+loads in Pro Tools Developer. See [ADR 0011](docs/adr/0011-aax-through-clap-wrapper.md).
+
+Install `Tuner.aaxplugin` to:
+
+- Windows: `C:\Program Files\Common Files\Avid\Audio\Plug-Ins`. The Windows AAX loads
+  `Tuner.clap` from `C:\Program Files\Common Files\CLAP`, so install the CLAP too. The
+  installer does both when it has the AAX.
+- macOS: `/Library/Application Support/Avid/Audio/Plug-Ins`. The CLAP is inside the plugin.
+
+To build it, download the AAX SDK from [Avid's developer site](https://developer.avid.com) and set
+`AAX_SDK_ROOT` to its folder (the one holding `Interfaces/AAX.h`). Bundle the plugin, then run the
+build script. It writes `target/aax/unsigned/Tuner.aaxplugin`. On Windows, you need Visual Studio
+with the C++ workload, because clap-wrapper only builds AAX with MSVC:
+
+```powershell
+cargo xtask bundle tuner --release
+./aax/build.ps1
+```
+
+```sh
+cargo xtask bundle-universal tuner --release   # macOS
+./aax/build.sh
+```
+
+To sign it, `./aax/sign.ps1` or `./aax/sign.sh` runs `wraptool` with the PACE account, the
+plugin's WCGUID and a code-signing certificate. Each script's header lists the environment
+variables it reads. The signed plugin goes to `target/bundled/`.
+
+CI builds the AAX only when the repository has the secret `AAX_SDK_URL`, a private download of
+the SDK zip. It signs the AAX and adds it to the release only when the signing secrets are set
+too. Without the signing secrets, the run has an unsigned AAX artifact, which isn't released.
+Without `AAX_SDK_URL`, the AAX steps are skipped.
+
 ### Installing on Windows with the wizard
 
 Download `open-guitar-tuner-<version>-windows-setup.exe` from the
 [latest release](https://github.com/Hamelatoire/open-guitar-tuner/releases/latest) and run it. It asks for administrator rights, then has a
 checkbox for each format: VST3 goes to `C:\Program Files\Common Files\VST3` and CLAP to
-`C:\Program Files\Common Files\CLAP`. Run it again to update. A host with the plugin loaded
+`C:\Program Files\Common Files\CLAP`. An installer built with a signed AAX also has an AAX
+checkbox. Run it again to update. A host with the plugin loaded
 locks its file, so close your DAW first or let the wizard close it. To remove the plugins, uninstall
 Open Guitar Tuner from Settings > Apps > Installed apps.
 
@@ -112,7 +152,8 @@ the pull request before merging it:
 | `release:major` | 0.1.4 → 1.0.0   |
 
 A merge without one of these labels publishes nothing. The release has the VST3 and CLAP
-bundles for Windows, Linux and macOS attached, and the Audio Unit in the macOS zip. To publish a specific version, push a tag such as
+bundles for Windows, Linux and macOS attached, and the Audio Unit in the macOS zip (plus the
+signed AAX in the Windows and macOS zips, once CI can sign it). To publish a specific version, push a tag such as
 `v0.2.0`. See [ADR 0008](docs/adr/0008-release-every-merge.md).
 
 After a release, run `/update-website` in Claude Code. The skill in

@@ -34,7 +34,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 UninstallDisplayName=Open Guitar Tuner
 ; A host with the plugin loaded locks the file. Restart Manager only looks at .exe, .dll and .chm
 ; by default, so include the bundles: the wizard then offers to close the host first.
-CloseApplicationsFilter=*.vst3,*.clap,*.exe,*.dll
+CloseApplicationsFilter=*.vst3,*.clap,*.aaxplugin,*.exe,*.dll
 OutputBaseFilename=open-guitar-tuner-{#AppVersion}-windows-setup
 Compression=lzma2
 SolidCompression=yes
@@ -47,14 +47,27 @@ Name: "custom"; Description: "Custom"; Flags: iscustom
 [Components]
 Name: "vst3"; Description: "VST3 plugin (Common Files\VST3)"; Types: custom
 Name: "clap"; Description: "CLAP plugin (Common Files\CLAP)"; Types: custom
+; Only a signed AAX plugin is in BundleDir (ADR 0011). It loads the CLAP, so it installs the CLAP too.
+#ifexist AddBackslash(BundleDir) + BundleName + ".aaxplugin\Contents\x64\" + BundleName + ".aaxplugin"
+  #define WithAax
+Name: "aax"; Description: "AAX plugin for Pro Tools (Common Files\Avid\Audio\Plug-Ins, with the CLAP)"; Types: custom
+#endif
 
 [InstallDelete]
-; Remove an older copy of the VST3 bundle first, so no stale files are left inside it.
+; Remove an older copy of the VST3 and AAX bundles first, so no stale files are left inside them.
 Type: filesandordirs; Name: "{commoncf64}\VST3\{#BundleName}.vst3"; Components: vst3
+#ifdef WithAax
+Type: filesandordirs; Name: "{commoncf64}\Avid\Audio\Plug-Ins\{#BundleName}.aaxplugin"; Components: aax
+#endif
 
 [Files]
 Source: "{#BundleDir}\{#BundleName}.vst3\*"; DestDir: "{commoncf64}\VST3\{#BundleName}.vst3"; Components: vst3; Flags: ignoreversion recursesubdirs createallsubdirs
+#ifdef WithAax
+Source: "{#BundleDir}\{#BundleName}.clap"; DestDir: "{commoncf64}\CLAP"; Components: clap or aax; Flags: ignoreversion
+Source: "{#BundleDir}\{#BundleName}.aaxplugin\*"; DestDir: "{commoncf64}\Avid\Audio\Plug-Ins\{#BundleName}.aaxplugin"; Components: aax; Flags: ignoreversion recursesubdirs createallsubdirs
+#else
 Source: "{#BundleDir}\{#BundleName}.clap"; DestDir: "{commoncf64}\CLAP"; Components: clap; Flags: ignoreversion
+#endif
 Source: "..\..\COPYING"; DestDir: "{app}"; Flags: ignoreversion
 
 [Code]
