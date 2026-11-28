@@ -1,0 +1,56 @@
+# Tuner
+
+A guitar and bass tuner plugin, in VST3 and CLAP formats, written in Rust with
+[nih-plug](https://github.com/robbert-vdh/nih-plug) and egui.
+
+- Tunes anything from a 5-string bass's low B (31 Hz) up to the top of a guitar neck.
+- Chromatic mode, or a preset tuning that shows which string you're on: standard, half step
+  down, drop D, DADGAD, open G and 7-string guitar, and 4-string, 5-string and drop D bass.
+- A needle from 50 cents flat to 50 cents sharp, plus a strobe that stands still when the
+  string is in tune.
+- Adjustable reference pitch (A4 from 415 to 466 Hz).
+- Passes audio through with no added latency, or mutes the output while you tune.
+
+## How it works
+
+`src/pitch.rs` finds the pitch with the McLeod Pitch Method. It works out the normalized square
+difference function with an FFT-based autocorrelation, then picks the first strong peak. That
+finds the fundamental even when a harmonic is louder, which is common on bass. The frame is
+2.5 periods of 25 Hz (4800 samples at 48 kHz), measured 60 times a second. A median of
+recent readings keeps the needle steady.
+
+`src/analyzer.rs` keeps the most recent frame and decides when to measure. `src/notes.rs`
+turns frequencies into notes, cents and strings. `src/editor.rs` draws the display.
+Measuring only happens while the plugin window is open, and every buffer is allocated
+before playback starts, so the audio thread never allocates.
+
+## Building
+
+```sh
+cargo xtask bundle tuner --release
+```
+
+This writes `target/bundled/Tuner.vst3` and `target/bundled/Tuner.clap`. On Windows, copy them
+to `C:\Program Files\Common Files\VST3` and `C:\Program Files\Common Files\CLAP`.
+
+There's also a standalone app:
+
+```sh
+cargo run --release --bin tuner-standalone -- --input-device ""
+```
+
+An empty `--input-device` lists the available inputs. Pass one of the names to tune through it.
+
+## Tests
+
+```sh
+cargo test --lib
+```
+
+The tests feed synthetic tones to the detector, including tones with a weak fundamental and
+strong harmonics, and check the pitch to within a cent.
+
+## Licence
+
+GPL-3.0-or-later; see `COPYING`. nih-plug's VST3 bindings are GPLv3, so a VST3 build has to be
+GPL-compatible.

@@ -1,0 +1,191 @@
+use nih_plug::prelude::*;
+use nih_plug_egui::EguiState;
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+
+pub mod analyzer;
+mod editor;
+pub mod notes;
+pub mod pitch;
+
+use analyzer::Analyzer;
+use notes::Tuning;
+
+/// What the audio thread hands to the editor.
+pub struct Shared {
+    /// The current pitch in Hz, or 0 when no note is playing.
+    pub freq: AtomicF32,
+    /// The input level in dBFS, for the level meter.
+    pub level_db: AtomicF32,
+}
+
+pub struct Tuner {
+    params: Arc<TunerParams>,
+    shared: Arc<Shared>,
+
+    /// Created in `initialize()`, once the sample rate is known.
+    analyzer: Option<Analyzer>,
+}
+
+#[derive(Params)]
+pub struct TunerParams {
+    #[persist = "editor-state"]
+    editor_state: Arc<EguiState>,
+
+    /// The pitch of A4 in Hz.
+    #[id = "reference"]
+    pub reference: FloatParam,
+
+    #[id = "tuning"]
+    pub tuning: EnumParam<Tuning>,
+
+    /// Silences the output, so the audience doesn't hear you tune.
+    #[id = "mute"]
+    pub mute: BoolParam,
+}
+
+impl Default for TunerParams {
+    fn default() -> Self {
+        Self {
+            editor_state: EguiState::from_size(460, 360),
+            reference: FloatParam::new(
+                "Reference A4",
+                440.0,
+                FloatRange::Linear {
+                    min: 415.0,
+                    max: 466.0,
+                },
+            )
+            .with_step_size(1.0)
+            .with_unit(" Hz"),
+            tuning: EnumParam::new("Tuning", Tuning::GuitarStandard),
+            mute: BoolParam::new("Mute", false),
+        }
+    }
+}
+
+impl Default for Tuner {
+    fn default() -> Self {
+        Self {
+            params: Arc::new(TunerParams::default()),
+            shared: Arc::new(Shared {
+                freq: AtomicF32::new(0.0),
+                level_db: AtomicF32::new(util::MINUS_INFINITY_DB),
+            }),
+            analyzer: None,
+        }
+    }
+}
+
+impl Plugin for Tuner {
+    const NAME: &'static str = "Tuner";
+    const VENDOR: &'static str = "hamelatoire";
+    const URL: &'static str = "";
+    const EMAIL: &'static str = "";
+    const VERSION: &'static str = env!("CARGO_PKG_VERSION");
+
+    const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[
+        AudioIOLayout {
+            main_input_channels: NonZeroU32::new(2),
+            main_output_channels: NonZeroU32::new(2),
+            ..AudioIOLayout::const_default()
+        },
+        AudioIOLayout {
+            main_input_channels: NonZeroU32::new(1),
+            main_output_channels: NonZeroU32::new(1),
+            ..AudioIOLayout::const_default()
+        },
+    ];
+
+    type SysExMessage = ();
+    type BackgroundTask = ();
+
+    fn params(&self) -> Arc<dyn Params> {
+        self.params.clone()
+    }
+
+    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
+        editor::create(self.params.clone(), self.shared.clone())
+    }
+
+    fn initialize(
+        &mut self,
+        _audio_io_layout: &AudioIOLayout,
+        buffer_config: &BufferConfig,
+        _context: &mut impl InitContext<Self>,
+    ) -> bool {
+        self.analyzer = Some(Analyzer::new(buffer_config.sample_rate));
+        true
+    }
+
+    fn reset(&mut self) {
+        if let Some(analyzer) = self.analyzer.as_mut() {
+            analyzer.reset();
+        }
+        self.shared.freq.store(0.0, Ordering::Relaxed);
+        self.shared
+            .level_db
+            .store(util::MINUS_INFINITY_DB, Ordering::Relaxed);
+    }
+
+    fn process(
+        &mut self,
+        buffer: &mut Buffer,
+        _aux: &mut AuxiliaryBuffers,
+        _context: &mut impl ProcessContext<Self>,
+    ) -> ProcessStatus {
+        let mute = self.params.mute.value();
+        // Measuring only matters while someone can see the result.
+        let mut analyzer = self
+            .analyzer
+            .as_mut()
+            .filter(|_| self.params.editor_state.is_open());
+
+        for mut samples in buffer.iter_samples() {
+            if let Some(analyzer) = analyzer.as_deref_mut() {
+                let channels = samples.len() as f32;
+                let mono = samples.iter_mut().map(|s| *s).sum::<f32>() / channels;
+                if analyzer.push(mono) {
+                    let freq = analyzer.freq().unwrap_or(0.0);
+                    self.shared.freq.store(freq, Ordering::Relaxed);
+                    self.shared
+                        .level_db
+                        .store(analyzer.level_db(), Ordering::Relaxed);
+                }
+            }
+            if mute {
+                for s in samples.iter_mut() {
+                    *s = 0.0;
+                }
+            }
+        }
+
+        ProcessStatus::Normal
+    }
+}
+
+impl ClapPlugin for Tuner {
+    const CLAP_ID: &'static str = "com.hamelatoire.tuner";
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("A guitar and bass tuner");
+    const CLAP_MANUAL_URL: Option<&'static str> = None;
+    const CLAP_SUPPORT_URL: Option<&'static str> = None;
+    const CLAP_FEATURES: &'static [ClapFeature] = &[
+        ClapFeature::AudioEffect,
+        ClapFeature::Analyzer,
+        ClapFeature::Utility,
+        ClapFeature::Mono,
+        ClapFeature::Stereo,
+    ];
+}
+
+impl Vst3Plugin for Tuner {
+    const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireTuner";
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[
+        Vst3SubCategory::Fx,
+        Vst3SubCategory::Analyzer,
+        Vst3SubCategory::Tools,
+    ];
+}
+
+nih_export_clap!(Tuner);
+nih_export_vst3!(Tuner);
