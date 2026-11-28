@@ -11,36 +11,64 @@ defaults:
   run:
     shell: bash
 
-# Merges to main run one at a time, so two releases can't pick the same version.
+# Pushes to main run one at a time, so two releases can't pick the same version.
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The version this commit would be released as. A pushed tag such as v0.2.0 releases that
-  # version; otherwise it's one patch above the newest v* tag, or v0.1.0 for the first.
+  # Whether this commit is released, and as which version. A merged pull request is released
+  # only if it carries one of the labels release:patch, release:minor or release:major, which
+  # bump the newest v* tag (the first release is v0.1.0 whatever the label). Pushing a tag such
+  # as v0.2.0 releases that version as is. Builds that aren't released are still stamped with
+  # the next patch version.
   version:
     name: Version
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       version: ${{ steps.next.outputs.version }}
+      release: ${{ steps.next.outputs.release }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - id: next
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          bump=patch
+          release=false
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
+            labels=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls"               --jq '.[0].labels[].name' 2>/dev/null || true)
+            for level in major minor patch; do
+              if grep -qx "release:$level" <<< "$labels"; then
+                bump=$level
+                release=true
+                break
+              fi
+            done
+          fi
+
           latest=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             version=${GITHUB_REF#refs/tags/v}
+            release=true
           elif [[ -z "$latest" ]]; then
             version=0.1.0
           else
             IFS=. read -r major minor patch <<< "${latest#v}"
-            version="$major.$minor.$((patch + 1))"
+            case $bump in
+              major) version="$((major + 1)).0.0" ;;
+              minor) version="$major.$((minor + 1)).0" ;;
+              *) version="$major.$minor.$((patch + 1))" ;;
+            esac
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "Version: $version"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "Version: $version (released: $release)"
 
   build:
     needs: version
@@ -98,7 +126,7 @@ jobs:
 
   release:
     name: Release
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    if: needs.version.outputs.release == 'true'
     needs: [version, build]
     runs-on: ubuntu-latest
     permissions:
