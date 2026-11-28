@@ -37,8 +37,9 @@ jobs:
         with:
           fetch-depth: 0
 
-      # A pull request that only touches the website doesn't need the plugins built. The build
-      # jobs still run, since the ruleset requires them, but skip every step and pass at once.
+      # A pull request that only touches the website or documentation (any .md file, docs/ or
+      # .claude/) doesn't need the plugins built. The build jobs still run, since the ruleset
+      # requires them, but skip every step and pass at once.
       # Pushes to main and tags always build.
       - id: changes
         run: |
@@ -46,7 +47,7 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             # The checkout is the pull request merged into its base, so HEAD^1 is the base.
             if files=$(git diff --name-only HEAD^1 HEAD); then
-              if ! grep -qvE '^(site/|docs/screenshots/|\.github/workflows/pages\.yml$)' <<< "$files"; then
+              if ! grep -qvE '^(site/|docs/|\.claude/|\.github/workflows/pages\.yml$)|\.md$' <<< "$files"; then
                 build=false
               fi
             fi
