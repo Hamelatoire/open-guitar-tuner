@@ -26,6 +26,10 @@ turns frequencies into notes, cents and strings. `src/editor.rs` draws the displ
 Measuring only happens while the plugin window is open, and every buffer is allocated
 before playback starts, so the audio thread never allocates.
 
+Decisions behind the design, and the alternatives that were turned down, are recorded in
+[`docs/adr/`](docs/adr). Check there before changing how something works. An ADR marked
+`proposed` isn't built on `main` yet.
+
 ## Building
 
 ```sh
