@@ -3,6 +3,8 @@
 A guitar and bass tuner plugin, in VST3 and CLAP formats, written in Rust with
 [nih-plug](https://github.com/robbert-vdh/nih-plug) and egui.
 
+<img src="docs/screenshots/plugin-bass.png" alt="The tuner set to a 4-string bass, waiting for a string to be played" width="480">
+
 - Tunes anything from a 5-string bass's low B (31 Hz) up to the top of a guitar neck.
 - Chromatic mode, or a preset tuning that shows which string you're on: standard, half step
   down, drop D, DADGAD, open G and 7-string guitar, and 4-string, 5-string and drop D bass.
@@ -23,6 +25,10 @@ recent readings keeps the needle steady.
 turns frequencies into notes, cents and strings. `src/editor.rs` draws the display.
 Measuring only happens while the plugin window is open, and every buffer is allocated
 before playback starts, so the audio thread never allocates.
+
+Decisions behind the design, and the alternatives that were turned down, are recorded in
+[`docs/adr/`](docs/adr). Check there before changing how something works. An ADR marked
+`proposed` isn't built on `main` yet.
 
 ## Building
 
