@@ -115,17 +115,18 @@
           no script. download.js checks the latest release: if there isn't one, the links fall
           back to the releases page; if there is, links to files it doesn't have are hidden, and
           links with data-asset-pattern (file names that carry the version) are filled in.
+          A link with data-fallback stays, pointing at the latest release page, when the file
+          isn't found.
         -->
         <div class="grid">
           <div class="card platform">
             <h3>Windows <small>64-bit</small></h3>
             <ul class="files">
-              <li data-installer hidden>
-                <a data-asset-pattern="^open-guitar-tuner-.*-windows-setup\.exe$"
+              <li>
+                <a data-asset-pattern="-windows-setup\.exe$" data-fallback
                    href="https://github.com/Hamelatoire/open-guitar-tuner/releases/latest">
                   <strong>Installer</strong><span>Installs the VST3 and CLAP plugins</span></a>
               </li>
-              <li data-installer-soon><div class="soon">Installer coming soon</div></li>
               <li>
                 <a data-asset="open-guitar-tuner-plugins-windows.zip"
                    href="https://github.com/Hamelatoire/open-guitar-tuner/releases/latest/download/open-guitar-tuner-plugins-windows.zip">
@@ -170,7 +171,8 @@
 
         <div class="install">
           <h3>Installing the plugins</h3>
-          <p>Unzip and copy the <code>.vst3</code> and <code>.clap</code> bundles into your plugin
+          <p>On Windows, the installer puts the plugins in the right folders for you. Otherwise,
+            unzip and copy the <code>.vst3</code> and <code>.clap</code> bundles into your plugin
             folders, then rescan plugins in your DAW.</p>
           <table>
             <thead>
