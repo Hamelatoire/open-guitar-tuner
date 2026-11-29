@@ -1,5 +1,5 @@
-use nih_plug::prelude::*;
-use nih_plug_egui::EguiState;
+use nice_plug::prelude::*;
+use nice_plug_egui::EguiEditorState;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
@@ -21,17 +21,15 @@ pub struct Shared {
 
 pub struct Tuner {
     params: Arc<TunerParams>,
+    editor_state: Arc<EguiEditorState>,
     shared: Arc<Shared>,
 
-    /// Created in `initialize()`, once the sample rate is known.
+    /// Created in `activate()`, once the sample rate is known.
     analyzer: Option<Analyzer>,
 }
 
 #[derive(Params)]
 pub struct TunerParams {
-    #[persist = "editor-state"]
-    editor_state: Arc<EguiState>,
-
     /// The pitch of A4 in Hz.
     #[id = "reference"]
     pub reference: FloatParam,
@@ -47,7 +45,6 @@ pub struct TunerParams {
 impl Default for TunerParams {
     fn default() -> Self {
         Self {
-            editor_state: EguiState::from_size(460, 360),
             reference: FloatParam::new(
                 "Reference A4",
                 440.0,
@@ -68,6 +65,7 @@ impl Default for Tuner {
     fn default() -> Self {
         Self {
             params: Arc::new(TunerParams::default()),
+            editor_state: editor::default_state(),
             shared: Arc::new(Shared {
                 freq: AtomicF32::new(0.0),
                 level_db: AtomicF32::new(util::MINUS_INFINITY_DB),
@@ -97,6 +95,7 @@ impl Plugin for Tuner {
         },
     ];
 
+    type Editor = editor::Editor;
     type SysExMessage = ();
     type BackgroundTask = ();
 
@@ -104,15 +103,19 @@ impl Plugin for Tuner {
         self.params.clone()
     }
 
-    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
-        editor::create(self.params.clone(), self.shared.clone())
+    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
+        editor::create(
+            self.editor_state.clone(),
+            self.params.clone(),
+            self.shared.clone(),
+        )
     }
 
-    fn initialize(
+    fn activate(
         &mut self,
         _audio_io_layout: &AudioIOLayout,
         buffer_config: &BufferConfig,
-        _context: &mut impl InitContext<Self>,
+        _context: &mut impl ActivateContext<Self>,
     ) -> bool {
         self.analyzer = Some(Analyzer::new(buffer_config.sample_rate));
         true
@@ -139,7 +142,7 @@ impl Plugin for Tuner {
         let mut analyzer = self
             .analyzer
             .as_mut()
-            .filter(|_| self.params.editor_state.is_open());
+            .filter(|_| self.editor_state.is_open());
 
         for mut samples in buffer.iter_samples() {
             if let Some(analyzer) = analyzer.as_deref_mut() {
@@ -187,5 +190,5 @@ impl Vst3Plugin for Tuner {
     ];
 }
 
-nih_export_clap!(Tuner);
-nih_export_vst3!(Tuner);
+nice_export_clap!(Tuner);
+nice_export_vst3!(Tuner);
