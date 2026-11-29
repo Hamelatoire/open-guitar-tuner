@@ -3,7 +3,7 @@
 A guitar and bass tuner plugin, in VST3 and CLAP formats (plus Audio Unit on macOS, and AAX for Pro Tools once it can be signed), written in Rust with
 [nih-plug](https://github.com/robbert-vdh/nih-plug) and egui.
 
-<img src="docs/screenshots/plugin-bass.png" alt="The tuner set to a 4-string bass, waiting for a string to be played" width="480">
+<img src="docs/screenshots/plugin.png" alt="The tuner on standard guitar tuning, showing the A string 6 cents flat" width="480">
 
 - Tunes anything from a 5-string bass's low B (31 Hz) up to the top of a guitar neck.
 - Chromatic mode, or a preset tuning that shows which string you're on: standard, half step
