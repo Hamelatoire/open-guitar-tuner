@@ -110,7 +110,7 @@ Without `AAX_SDK_URL`, the AAX steps are skipped.
 ### Installing on Windows with the wizard
 
 Download `open-guitar-tuner-<version>-windows-setup.exe` from the
-[latest release](https://github.com/Hamelatoire/open-guitar-tuner/releases/latest) and run it. It asks for administrator rights, then has a
+[latest release](https://github.com/hamelatoire-plugins/open-guitar-tuner/releases/latest) and run it. It asks for administrator rights, then has a
 checkbox for each format: VST3 goes to `C:\Program Files\Common Files\VST3` and CLAP to
 `C:\Program Files\Common Files\CLAP`. An installer built with a signed AAX also has an AAX
 checkbox. Run it again to update. A host with the plugin loaded
@@ -142,7 +142,7 @@ strong harmonics, and check the pitch to within a cent.
 
 ## Releases
 
-To publish a [release](https://github.com/Hamelatoire/open-guitar-tuner/releases), add a label to
+To publish a [release](https://github.com/hamelatoire-plugins/open-guitar-tuner/releases), add a label to
 the pull request before merging it:
 
 | Label           | Example         |

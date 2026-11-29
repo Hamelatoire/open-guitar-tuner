@@ -18,8 +18,8 @@ AppId={{652CDB2E-79BC-48ED-94C8-6E769144B21C}
 AppName=Open Guitar Tuner
 AppVersion={#AppVersion}
 AppPublisher=hamelatoire
-AppPublisherURL=https://github.com/Hamelatoire/open-guitar-tuner
-AppSupportURL=https://github.com/Hamelatoire/open-guitar-tuner/issues
+AppPublisherURL=https://github.com/hamelatoire-plugins/open-guitar-tuner
+AppSupportURL=https://github.com/hamelatoire-plugins/open-guitar-tuner/issues
 VersionInfoVersion={#AppVersion}
 ; The plugins go to the shared VST3 and CLAP folders. This folder only holds the uninstaller
 ; and the licence.
