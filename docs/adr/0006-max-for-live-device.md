@@ -15,5 +15,5 @@ Ableton Live only draws its own devices and Max for Live devices in the device v
 
 - The device only works in Live with Max for Live. The plugin stays the version for every other DAW.
 - `tuner~` has to be built for Windows and for macOS (Apple Silicon and Intel, signed ad hoc). The Max SDK doesn't exist for Linux, so there's no Linux device.
-- `tuner-core` can't use nih-plug's `Enum` derive, so the plugin's Tuning parameter is an `IntParam` that shows tuning names. New tunings must go at the end of `Tuning::ALL`, because hosts and Live Sets save the position.
+- `tuner-core` can't use nice-plug's `Enum` derive, so the plugin's Tuning parameter is an `IntParam` that shows tuning names. New tunings must go at the end of `Tuning::ALL`, because hosts and Live Sets save the position.
 - Users install a Max package into `Documents/Max 9/Packages` until the device is frozen with its external embedded.

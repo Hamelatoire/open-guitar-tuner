@@ -1,7 +1,7 @@
 # Tuner
 
 A guitar and bass tuner plugin, in VST3 and CLAP formats (plus Audio Unit on macOS, and AAX for Pro Tools once it can be signed), written in Rust with
-[nih-plug](https://github.com/robbert-vdh/nih-plug) and egui.
+[nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
 
 <img src="docs/screenshots/plugin.png" alt="The tuner on standard guitar tuning, showing the A string 6 cents flat" width="480">
 
@@ -162,5 +162,4 @@ opens a pull request for whatever is out of date.
 
 ## Licence
 
-GPL-3.0-or-later; see `COPYING`. nih-plug's VST3 bindings are GPLv3, so a VST3 build has to be
-GPL-compatible.
+GPL-3.0-or-later; see `COPYING`.

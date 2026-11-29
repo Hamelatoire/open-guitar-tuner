@@ -1,6 +1,6 @@
 //! Note names, cents and the tunings the plugin knows.
 
-use nih_plug::prelude::Enum;
+use nice_plug::prelude::Enum;
 
 const NAMES: [&str; 12] = [
     "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",

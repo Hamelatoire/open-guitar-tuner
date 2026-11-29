@@ -1,10 +1,10 @@
 use crate::notes::{self, Tuning};
 use crate::{Shared, TunerParams};
-use nih_plug::prelude::*;
-use nih_plug_egui::egui::{
-    self, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Vec2,
+use egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Vec2};
+use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
+use nice_plug_egui::{
+    create_egui_editor, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
-use nih_plug_egui::create_egui_editor;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
@@ -41,59 +41,112 @@ fn cents_color(cents: f32) -> Color32 {
     }
 }
 
-pub fn create(params: Arc<TunerParams>, shared: Arc<Shared>) -> Option<Box<dyn Editor>> {
+const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(460.0, 360.0);
+
+pub type Editor = EguiEditor<TunerEditor>;
+
+pub fn default_state() -> Arc<EguiEditorState> {
+    EguiEditorState::from_size(WINDOW_SIZE, 1.0)
+}
+
+pub fn create(
+    editor_state: Arc<EguiEditorState>,
+    params: Arc<TunerParams>,
+    shared: Arc<Shared>,
+) -> Option<Editor> {
     create_egui_editor(
-        params.editor_state.clone(),
-        View::default(),
-        |_, _| {},
-        move |ctx, setter, view| {
-            // The needle and strobe animate, so draw every frame.
-            ctx.request_repaint();
-            let now = ctx.input(|i| i.time);
-            let dt = ctx.input(|i| i.stable_dt).min(0.1);
-
-            let a4 = params.reference.value();
-            let tuning = params.tuning.value();
-            let freq = shared.freq.load(Ordering::Relaxed);
-            if freq > 0.0 {
-                let reading = notes::reading(freq, a4, tuning);
-                if view.target != Some(reading.target) || now - view.last_seen > HOLD_SECONDS {
-                    // A new note: jump straight to it instead of sweeping across the scale.
-                    view.cents = reading.cents;
-                } else {
-                    view.cents += (reading.cents - view.cents) * (1.0 - (-dt * 14.0).exp());
-                }
-                view.target = Some(reading.target);
-                view.freq = freq;
-                view.last_seen = now;
-            }
-            let held = now - view.last_seen;
-            let live = freq > 0.0;
-            let showing = view.target.filter(|_| held <= HOLD_SECONDS);
-
-            if live {
-                view.strobe_offset += view.cents.clamp(-50.0, 50.0) * STROBE_PX_PER_CENT * dt;
-            }
-
-            egui::CentralPanel::default()
-                .frame(egui::Frame::default().fill(Color32::from_gray(18)).inner_margin(14.0))
-                .show(ctx, |ui| {
-                    controls(ui, setter, &params, tuning, a4);
-                    ui.add_space(10.0);
-
-                    let fade = if live { 1.0 } else { 0.45 };
-                    note_display(ui, view, showing, fade);
-                    ui.add_space(6.0);
-                    needle(ui, showing.map(|_| view.cents), fade);
-                    ui.add_space(8.0);
-                    strobe(ui, view.strobe_offset, showing.map(|_| view.cents), live);
-                    ui.add_space(10.0);
-                    strings_row(ui, tuning, showing);
-                    ui.add_space(6.0);
-                    level_meter(ui, shared.level_db.load(Ordering::Relaxed));
-                });
+        editor_state,
+        RepaintNotifier::new(),
+        EguiNiceSettings::new().with_resize_hint(ResizeHint::non_resizable()),
+        TunerEditor {
+            params,
+            shared,
+            gui: None,
+            view: View::default(),
         },
     )
+}
+
+pub struct TunerEditor {
+    params: Arc<TunerParams>,
+    shared: Arc<Shared>,
+    /// Only set while the window is open.
+    gui: Option<GuiContext>,
+    view: View,
+}
+
+impl NiceEguiApp for TunerEditor {
+    fn build(
+        &mut self,
+        _ctx: egui::Context,
+        gui: GuiContext,
+        _frame: &mut nice_plug_egui::Frame,
+    ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
+        self.gui = Some(gui);
+        Ok(())
+    }
+
+    fn editor_closed(&mut self) {
+        self.gui = None;
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut nice_plug_egui::Frame) {
+        let Some(gui) = self.gui.as_ref() else {
+            return;
+        };
+        let setter = &gui.param_setter();
+        let (params, shared, view) = (&*self.params, &*self.shared, &mut self.view);
+
+        // The needle and strobe animate, so draw every frame.
+        ui.ctx().request_repaint();
+        let now = ui.input(|i| i.time);
+        let dt = ui.input(|i| i.stable_dt).min(0.1);
+
+        let a4 = params.reference.value();
+        let tuning = params.tuning.value();
+        let freq = shared.freq.load(Ordering::Relaxed);
+        if freq > 0.0 {
+            let reading = notes::reading(freq, a4, tuning);
+            if view.target != Some(reading.target) || now - view.last_seen > HOLD_SECONDS {
+                // A new note: jump straight to it instead of sweeping across the scale.
+                view.cents = reading.cents;
+            } else {
+                view.cents += (reading.cents - view.cents) * (1.0 - (-dt * 14.0).exp());
+            }
+            view.target = Some(reading.target);
+            view.freq = freq;
+            view.last_seen = now;
+        }
+        let held = now - view.last_seen;
+        let live = freq > 0.0;
+        let showing = view.target.filter(|_| held <= HOLD_SECONDS);
+
+        if live {
+            view.strobe_offset += view.cents.clamp(-50.0, 50.0) * STROBE_PX_PER_CENT * dt;
+        }
+
+        egui::CentralPanel::default()
+            .frame(
+                egui::Frame::default()
+                    .fill(Color32::from_gray(18))
+                    .inner_margin(14.0),
+            )
+            .show(ui, |ui| {
+                controls(ui, setter, params, tuning, a4);
+                ui.add_space(10.0);
+
+                let fade = if live { 1.0 } else { 0.45 };
+                note_display(ui, view, showing, fade);
+                ui.add_space(6.0);
+                needle(ui, showing.map(|_| view.cents), fade);
+                ui.add_space(8.0);
+                strobe(ui, view.strobe_offset, showing.map(|_| view.cents), live);
+                ui.add_space(10.0);
+                strings_row(ui, tuning, showing);
+                ui.add_space(6.0);
+                level_meter(ui, shared.level_db.load(Ordering::Relaxed));
+            });
+    }
 }
 
 fn controls(
@@ -213,7 +266,10 @@ fn needle(ui: &mut egui::Ui, cents: Option<f32>, fade: f32) {
 
     // The in-tune zone.
     painter.rect_filled(
-        Rect::from_x_y_ranges(x_for(-IN_TUNE_CENTS)..=x_for(IN_TUNE_CENTS), inner.y_range()),
+        Rect::from_x_y_ranges(
+            x_for(-IN_TUNE_CENTS)..=x_for(IN_TUNE_CENTS),
+            inner.y_range(),
+        ),
         2.0,
         GREEN.gamma_multiply(0.18),
     );
@@ -223,14 +279,24 @@ fn needle(ui: &mut egui::Ui, cents: Option<f32>, fade: f32) {
         let major = c % 25 == 0;
         let len = if major { 16.0 } else { 8.0 };
         painter.line_segment(
-            [Pos2::new(x, inner.bottom() - len), Pos2::new(x, inner.bottom())],
-            Stroke::new(if c == 0 { 2.0_f32 } else { 1.0 }, Color32::from_gray(if major { 150 } else { 80 })),
+            [
+                Pos2::new(x, inner.bottom() - len),
+                Pos2::new(x, inner.bottom()),
+            ],
+            Stroke::new(
+                if c == 0 { 2.0_f32 } else { 1.0 },
+                Color32::from_gray(if major { 150 } else { 80 }),
+            ),
         );
         if major {
             painter.text(
                 Pos2::new(x, inner.top()),
                 Align2::CENTER_TOP,
-                if c == 0 { "0".to_owned() } else { format!("{c:+}") },
+                if c == 0 {
+                    "0".to_owned()
+                } else {
+                    format!("{c:+}")
+                },
                 FontId::proportional(11.0),
                 Color32::from_gray(130),
             );
@@ -241,7 +307,10 @@ fn needle(ui: &mut egui::Ui, cents: Option<f32>, fade: f32) {
         let x = x_for(cents.clamp(-50.0, 50.0));
         let color = cents_color(cents).gamma_multiply(fade);
         painter.line_segment(
-            [Pos2::new(x, rect.top() + 4.0), Pos2::new(x, rect.bottom() - 4.0)],
+            [
+                Pos2::new(x, rect.top() + 4.0),
+                Pos2::new(x, rect.bottom() - 4.0),
+            ],
             Stroke::new(3.0_f32, color),
         );
         painter.circle_filled(Pos2::new(x, rect.bottom() - 6.0), 4.0, color);
@@ -295,13 +364,25 @@ fn strings_row(ui: &mut egui::Ui, tuning: Tuning, target: Option<i32>) {
     for &string in strings {
         let cell = Rect::from_min_size(Pos2::new(x, rect.top()), Vec2::new(width, rect.height()));
         let active = target == Some(string);
-        painter.rect_filled(cell, 6.0, if active { Color32::from_gray(60) } else { PANEL });
+        painter.rect_filled(
+            cell,
+            6.0,
+            if active {
+                Color32::from_gray(60)
+            } else {
+                PANEL
+            },
+        );
         painter.text(
             cell.center(),
             Align2::CENTER_CENTER,
             notes::note_name(string),
             FontId::proportional(15.0),
-            if active { Color32::WHITE } else { Color32::from_gray(140) },
+            if active {
+                Color32::WHITE
+            } else {
+                Color32::from_gray(140)
+            },
         );
         x += width + gap;
     }
@@ -312,7 +393,11 @@ fn level_meter(ui: &mut egui::Ui, level_db: f32) {
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 3.0, PANEL);
     let amount = ((level_db + 60.0) / 60.0).clamp(0.0, 1.0);
-    let color = if level_db > -3.0 { RED } else { Color32::from_gray(110) };
+    let color = if level_db > -3.0 {
+        RED
+    } else {
+        Color32::from_gray(110)
+    };
     painter.rect_filled(
         Rect::from_min_size(rect.min, Vec2::new(rect.width() * amount, rect.height())),
         3.0,

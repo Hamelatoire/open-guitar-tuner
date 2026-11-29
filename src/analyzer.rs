@@ -1,7 +1,7 @@
 //! Turns a stream of samples into a steady pitch reading.
 
 use crate::pitch::{PitchDetector, PitchTracker};
-use nih_plug::util;
+use nice_plug::util;
 
 /// How often the pitch is measured.
 const ANALYSES_PER_SECOND: f32 = 60.0;
