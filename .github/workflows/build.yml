@@ -158,6 +158,154 @@ jobs:
           killall -9 AudioComponentRegistrar 2>/dev/null || true
           auval -v aufx Tunr Hmlt
 
+      # Pro Tools only loads AAX plugins (ADR 0011). Building one needs the AAX SDK from Avid,
+      # which can't be committed, and the retail Pro Tools only loads it once PACE's wraptool
+      # has signed it. So the AAX steps run only when the repository's secrets provide those,
+      # and otherwise skip, leaving the job green:
+      #   AAX_SDK_URL alone: build an unsigned AAX, uploaded on its own and never released.
+      #   plus the signing secrets: sign it and ship it with the other plugins.
+      # Pull requests from forks never get the secrets, so they always skip.
+      - name: Check for the AAX secrets
+        id: aax
+        if: needs.version.outputs.build == 'true' && runner.os != 'Linux'
+        env:
+          AAX_SDK_URL: ${{ secrets.AAX_SDK_URL }}
+          PACE_ACCOUNT: ${{ secrets.PACE_ACCOUNT }}
+          PACE_PASSWORD: ${{ secrets.PACE_PASSWORD }}
+          PACE_WCGUID: ${{ secrets.PACE_WCGUID }}
+          WRAPTOOL_URL: ${{ runner.os == 'macOS' && secrets.WRAPTOOL_MACOS_URL || secrets.WRAPTOOL_WINDOWS_URL }}
+          CERT: ${{ runner.os == 'macOS' && secrets.APPLE_DEVELOPER_ID_P12 || secrets.AAX_WINDOWS_CERT_P12 }}
+          CERT_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_DEVELOPER_ID_PASSWORD || secrets.AAX_WINDOWS_CERT_PASSWORD }}
+        run: |
+          build=false
+          sign=false
+          if [[ -n "$AAX_SDK_URL" ]]; then
+            build=true
+            if [[ -n "$PACE_ACCOUNT" && -n "$PACE_PASSWORD" && -n "$PACE_WCGUID" && -n "$WRAPTOOL_URL" \
+                  && -n "$CERT" && -n "$CERT_PASSWORD" ]]; then
+              sign=true
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "sign=$sign" >> "$GITHUB_OUTPUT"
+          echo "Build the AAX plugin: $build. Sign it: $sign"
+
+      # AAX_SDK_URL is a private download of Avid's SDK zip (it may carry a token, so it's never
+      # printed). The repository variable AAX_SDK_SHA256, when set, pins the zip's checksum.
+      - name: Fetch the AAX SDK
+        if: steps.aax.outputs.build == 'true'
+        env:
+          AAX_SDK_URL: ${{ secrets.AAX_SDK_URL }}
+          AAX_SDK_SHA256: ${{ vars.AAX_SDK_SHA256 }}
+        run: |
+          sdk="$RUNNER_TEMP/aax-sdk"
+          mkdir -p "$sdk"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/aax-sdk.zip" "$AAX_SDK_URL"
+          if [[ -n "$AAX_SDK_SHA256" ]]; then
+            if command -v sha256sum > /dev/null; then sum=(sha256sum); else sum=(shasum -a 256); fi
+            echo "$AAX_SDK_SHA256  $RUNNER_TEMP/aax-sdk.zip" | "${sum[@]}" -c -
+          fi
+          (cd "$sdk" && cmake -E tar xf "$RUNNER_TEMP/aax-sdk.zip")
+          header=$(find "$sdk" -path '*/Interfaces/AAX.h' | head -n 1)
+          if [[ -z "$header" ]]; then
+            echo "The AAX SDK zip has no Interfaces/AAX.h" >&2
+            exit 1
+          fi
+          root=$(dirname "$(dirname "$header")")
+          [[ "$RUNNER_OS" == Windows ]] && root=$(cygpath -w "$root")
+          echo "AAX_SDK_ROOT=$root" >> "$GITHUB_ENV"
+
+      - name: Build the AAX plugin (macOS)
+        if: steps.aax.outputs.build == 'true' && runner.os == 'macOS'
+        run: MACOSX_DEPLOYMENT_TARGET=10.13 ./aax/build.sh
+
+      - name: Build the AAX plugin (Windows)
+        if: steps.aax.outputs.build == 'true' && runner.os == 'Windows'
+        shell: pwsh
+        run: ./aax/build.ps1
+
+      # WRAPTOOL_MACOS_URL and WRAPTOOL_WINDOWS_URL are private downloads of a zip holding PACE's
+      # wraptool for that platform. The certificate secrets are base64 .p12 files: on macOS an
+      # Apple Developer ID Application certificate, on Windows a code-signing certificate.
+      - name: Set up wraptool and the signing certificate
+        if: steps.aax.outputs.sign == 'true'
+        env:
+          WRAPTOOL_URL: ${{ runner.os == 'macOS' && secrets.WRAPTOOL_MACOS_URL || secrets.WRAPTOOL_WINDOWS_URL }}
+          CERT: ${{ runner.os == 'macOS' && secrets.APPLE_DEVELOPER_ID_P12 || secrets.AAX_WINDOWS_CERT_P12 }}
+          CERT_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_DEVELOPER_ID_PASSWORD || secrets.AAX_WINDOWS_CERT_PASSWORD }}
+        run: |
+          tools="$RUNNER_TEMP/wraptool"
+          mkdir -p "$tools"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/wraptool.zip" "$WRAPTOOL_URL"
+          (cd "$tools" && cmake -E tar xf "$RUNNER_TEMP/wraptool.zip")
+          wraptool=$(find "$tools" -type f \( -name wraptool -o -name wraptool.exe \) | head -n 1)
+          if [[ -z "$wraptool" ]]; then
+            echo "The wraptool zip has no wraptool" >&2
+            exit 1
+          fi
+          chmod +x "$wraptool"
+
+          cert="$RUNNER_TEMP/signing.p12"
+          base64 --decode <<< "$CERT" > "$cert"
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            keychain="$RUNNER_TEMP/signing.keychain-db"
+            keychain_password=$(openssl rand -hex 16)
+            security create-keychain -p "$keychain_password" "$keychain"
+            security set-keychain-settings -lut 3600 "$keychain"
+            security unlock-keychain -p "$keychain_password" "$keychain"
+            security import "$cert" -k "$keychain" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+            security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain"
+            security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+            rm "$cert"
+            identity=$(security find-identity -v -p codesigning "$keychain" \
+              | sed -nE 's/.*"(Developer ID Application: [^"]+)".*/\1/p' | head -n 1)
+            if [[ -z "$identity" ]]; then
+              echo "APPLE_DEVELOPER_ID_P12 holds no Developer ID Application identity" >&2
+              exit 1
+            fi
+            echo "AAX_SIGN_ID=$identity" >> "$GITHUB_ENV"
+          else
+            echo "AAX_KEYFILE=$(cygpath -w "$cert")" >> "$GITHUB_ENV"
+            wraptool=$(cygpath -w "$wraptool")
+          fi
+          echo "WRAPTOOL=$wraptool" >> "$GITHUB_ENV"
+
+      - name: Sign the AAX plugin (macOS)
+        if: steps.aax.outputs.sign == 'true' && runner.os == 'macOS'
+        env:
+          PACE_ACCOUNT: ${{ secrets.PACE_ACCOUNT }}
+          PACE_PASSWORD: ${{ secrets.PACE_PASSWORD }}
+          PACE_WCGUID: ${{ secrets.PACE_WCGUID }}
+          WRAPTOOL_EXTRA_ARGS: ${{ vars.WRAPTOOL_EXTRA_ARGS }}
+        run: ./aax/sign.sh
+
+      - name: Sign the AAX plugin (Windows)
+        if: steps.aax.outputs.sign == 'true' && runner.os == 'Windows'
+        shell: pwsh
+        env:
+          PACE_ACCOUNT: ${{ secrets.PACE_ACCOUNT }}
+          PACE_PASSWORD: ${{ secrets.PACE_PASSWORD }}
+          PACE_WCGUID: ${{ secrets.PACE_WCGUID }}
+          AAX_KEYPASSWORD: ${{ secrets.AAX_WINDOWS_CERT_PASSWORD }}
+          WRAPTOOL_EXTRA_ARGS: ${{ vars.WRAPTOOL_EXTRA_ARGS }}
+        run: ./aax/sign.ps1
+
+      - name: Remove the signing certificate
+        if: always() && steps.aax.outputs.sign == 'true'
+        run: |
+          rm -f "$RUNNER_TEMP/signing.p12"
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+          fi
+
+      # An unsigned AAX only loads in Pro Tools Developer, so it's kept out of the release.
+      - uses: actions/upload-artifact@v4
+        if: steps.aax.outputs.build == 'true' && steps.aax.outputs.sign != 'true'
+        with:
+          name: open-guitar-tuner-aax-unsigned-${{ matrix.name }}
+          path: target/aax/unsigned/
+          if-no-files-found: error
+
       - uses: actions/upload-artifact@v4
         if: needs.version.outputs.build == 'true'
         with:
@@ -191,13 +339,16 @@ jobs:
         with:
           path: artifacts
 
-      # The installer is attached as is. Every other download is zipped.
+      # The installer is attached as is. Every other download is zipped, except an unsigned AAX
+      # plugin, which the retail Pro Tools won't load.
       - name: Gather the downloads
         run: |
           mkdir release
           for dir in artifacts/*/; do
             name=$(basename "$dir")
-            if [[ "$name" == *-installer-* ]]; then
+            if [[ "$name" == *-aax-unsigned-* ]]; then
+              continue
+            elif [[ "$name" == *-installer-* ]]; then
               cp "$dir"*.exe release/
             else
               (cd "$dir" && zip -qr "../../release/$name.zip" .)
