@@ -55,7 +55,7 @@ impl Default for TunerParams {
             )
             .with_step_size(1.0)
             .with_unit(" Hz"),
-            tuning: EnumParam::new("Tuning", Tuning::GuitarStandard),
+            tuning: EnumParam::new("Tuning", Tuning::Chromatic),
             mute: BoolParam::new("Mute", false),
         }
     }
