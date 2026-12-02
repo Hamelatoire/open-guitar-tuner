@@ -22,8 +22,6 @@ for manifest in ["Cargo.toml", "core/Cargo.toml"]:
     text = re.sub(r'(\[package\][^\[]*?\nversion = )"[^"]*"', rf'\g<1>"{version}"', text, count=1)
     path.write_text(text, encoding="utf-8")
 
-package = None
-
 
 
 
