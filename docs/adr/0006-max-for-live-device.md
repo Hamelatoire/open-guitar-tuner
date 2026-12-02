@@ -1,5 +1,7 @@
 ---
-status: proposed (pull request #1)
+status: rejected
+
+Rejected: the Max for Live device was dropped before release. The max/ folder, its build steps and the tuner~ external were removed. 	uner-core stays, since the plugin uses it.
 ---
 
 # A Max for Live device for Ableton's device view

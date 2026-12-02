@@ -1,8 +1,5 @@
 [workspace]
 members = ["core", "xtask"]
-# The Max external links the Max SDK, which only exists for Windows and macOS, so it builds
-# on its own instead of with the plugin.
-exclude = ["max"]
 
 [package]
 name = "tuner"

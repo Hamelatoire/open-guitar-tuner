@@ -193,3 +193,4 @@ opens a pull request for whatever is out of date.
 ## Licence
 
 GPL-3.0-or-later; see `COPYING`.
+

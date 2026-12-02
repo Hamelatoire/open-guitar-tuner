@@ -1,4 +1,4 @@
-"""Stamps a release version into the crates and the Max package before CI builds them.
+"""Stamps a release version into the crates before CI builds them.
 
     python .github/set_version.py 0.1.3
 
@@ -15,16 +15,16 @@ if not re.fullmatch(r"\d+\.\d+\.\d+", version):
 
 root = Path(__file__).resolve().parent.parent
 
-for manifest in ["Cargo.toml", "core/Cargo.toml", "max/Cargo.toml"]:
+for manifest in ["Cargo.toml", "core/Cargo.toml"]:
     path = root / manifest
     text = path.read_text(encoding="utf-8")
     # Only the package's own version: the first `version =` line under [package].
     text = re.sub(r'(\[package\][^\[]*?\nversion = )"[^"]*"', rf'\g<1>"{version}"', text, count=1)
     path.write_text(text, encoding="utf-8")
 
-package = root / "max" / "package.py"
-text = package.read_text(encoding="utf-8")
-text = re.sub(r'^VERSION = "[^"]*"', f'VERSION = "{version}"', text, count=1, flags=re.M)
-package.write_text(text, encoding="utf-8")
+package = None
+
+
+
 
 print(f"Version set to {version}")

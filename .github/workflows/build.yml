@@ -125,7 +125,6 @@ jobs:
           key: ${{ matrix.name }}
           workspaces: |
             .
-            max
 
       - name: Set the version
         if: needs.version.outputs.build == 'true'
@@ -382,23 +381,6 @@ jobs:
           path: target/installer/*.exe
           if-no-files-found: error
 
-      # The Max SDK only exists for Windows and macOS, so Linux has no Max for Live device.
-      - name: Package the Max for Live device
-        if: needs.version.outputs.build == 'true' && runner.os != 'Linux'
-        run: |
-          if [[ "${{ runner.os }}" == 'macOS' ]]; then
-            export MACOSX_DEPLOYMENT_TARGET=10.13
-            python3 max/package.py --universal
-          else
-            python max/package.py
-          fi
-
-      - uses: actions/upload-artifact@v4
-        if: needs.version.outputs.build == 'true' && runner.os != 'Linux'
-        with:
-          name: open-guitar-tuner-max-${{ matrix.name }}
-          path: max/target/package/
-          if-no-files-found: error
   release:
     name: Release
     if: needs.version.outputs.release == 'true'
